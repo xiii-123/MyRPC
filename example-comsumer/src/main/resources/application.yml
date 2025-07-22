@@ -1,0 +1,5 @@
+rpc:
+  name: myrpc-2
+  version: 2.1.1
+  mock: false
+  serializer: hessian

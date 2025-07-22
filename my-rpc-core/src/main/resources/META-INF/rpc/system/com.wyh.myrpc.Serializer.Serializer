@@ -1,0 +1,4 @@
+jdk=com.wyh.myrpc.Serializer.JdkSerializer
+kryo=com.wyh.myrpc.Serializer.KryoSerializer
+json=com.wyh.myrpc.Serializer.JsonSerializer
+hessian=com.wyh.myrpc.Serializer.HessianSerializer

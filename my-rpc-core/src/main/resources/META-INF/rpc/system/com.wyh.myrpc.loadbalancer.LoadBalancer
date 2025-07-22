@@ -1,0 +1,3 @@
+roundRobin=com.wyh.myrpc.loadbalancer.RoundRobinLoadBalancer
+random=com.wyh.myrpc.loadbalancer.RandomLoadBalancer
+ConsistentHash=com.wyh.myrpc.loadbalancer.ConsistentHashLoadBalancer
