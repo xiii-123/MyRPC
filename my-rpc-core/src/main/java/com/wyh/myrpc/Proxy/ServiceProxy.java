@@ -9,6 +9,10 @@ import com.wyh.myrpc.Serializer.Serializer;
 import com.wyh.myrpc.Serializer.SerializerFactory;
 import com.wyh.myrpc.config.RpcConfig;
 import com.wyh.myrpc.constant.RpcConstant;
+import com.wyh.myrpc.fault.retry.RetryStrategy;
+import com.wyh.myrpc.fault.retry.RetryStrategyFactory;
+import com.wyh.myrpc.fault.tolerant.TolerantStrategy;
+import com.wyh.myrpc.fault.tolerant.TolerantStrategyFactory;
 import com.wyh.myrpc.loadbalancer.LoadBalancer;
 import com.wyh.myrpc.loadbalancer.LoadBalancerFactory;
 import com.wyh.myrpc.model.RpcRequest;
@@ -49,21 +53,31 @@ public class ServiceProxy implements InvocationHandler {
             // 从注册中心获取服务者的地址
             RpcConfig rpcConfig = RpcApplication.getRpcConfig();
             Registry registry = RegistryFactory.getInstance(rpcConfig.getRegistryConfig().getRegistry());
-            ServiceMetaInfo selectedServiceMetaInfo = new ServiceMetaInfo();
-            selectedServiceMetaInfo.setServiceName(serviceName);
-            selectedServiceMetaInfo.setServiceVersion(RpcConstant.DEFAULT_SERVICE_VERSION);
-            List<ServiceMetaInfo> selectedServiceMetaInfos = registry.serviceDiscovery(selectedServiceMetaInfo.getServiceKey());
-            if (CollUtil.isEmpty(selectedServiceMetaInfos)){
+            ServiceMetaInfo serviceMetaInfo = new ServiceMetaInfo();
+            serviceMetaInfo.setServiceName(serviceName);
+            serviceMetaInfo.setServiceVersion(RpcConstant.DEFAULT_SERVICE_VERSION);
+            List<ServiceMetaInfo> serviceMetaInfoList = registry.serviceDiscovery(serviceMetaInfo.getServiceKey());
+            if (CollUtil.isEmpty(serviceMetaInfoList)){
                 throw new RuntimeException("未发现服务");
             }
             // 负载均衡
             LoadBalancer loadBalancer = LoadBalancerFactory.getInstance(rpcConfig.getLoadBalancer());
             Map<String, Object> requestParams = new HashMap<>();
             requestParams.put("methodName", method.getName());
-            selectedServiceMetaInfo = loadBalancer.select(requestParams, selectedServiceMetaInfos);
+            ServiceMetaInfo selectedServiceMetaInfo = loadBalancer.select(requestParams, serviceMetaInfoList);
 
-            // 发送 TCP 请求
-            RpcResponse response = VertxTcpClient.doRequest(rpcRequest, selectedServiceMetaInfo);
+            // 使用重试机制发送RPC请求
+            RpcResponse response;
+            try {
+                RetryStrategy retryStrategy = RetryStrategyFactory.getInstance(rpcConfig.getRetryStrategy());
+                response = retryStrategy.doRetry(() ->
+                        VertxTcpClient.doRequest(rpcRequest, selectedServiceMetaInfo)
+                );
+            } catch (Exception e) {
+                TolerantStrategy tolerantStrategyFactory = TolerantStrategyFactory.getInstance(rpcConfig.getTolerantStrategy());
+                response = tolerantStrategyFactory.doTolerant(null, e);
+            }
+
             return response.getData();
         } catch (Exception e){
             e.printStackTrace();

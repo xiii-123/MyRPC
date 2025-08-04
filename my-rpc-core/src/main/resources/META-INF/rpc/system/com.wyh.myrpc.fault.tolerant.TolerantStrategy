@@ -1,0 +1,2 @@
+failSafe=com.wyh.myrpc.fault.tolerant.FailSafeTolerantStrategy
+failFast=com.wyh.myrpc.fault.tolerant.FailFastTolerantStrategy

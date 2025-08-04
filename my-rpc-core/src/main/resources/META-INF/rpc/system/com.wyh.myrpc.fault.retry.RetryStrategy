@@ -1,0 +1,2 @@
+no=com.wyh.myrpc.fault.retry.NoRetryStrategy
+fixedInterval=com.wyh.myrpc.fault.retry.FixedIntervalRetryStrategy
